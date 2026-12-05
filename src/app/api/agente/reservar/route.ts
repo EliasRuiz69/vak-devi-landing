@@ -20,6 +20,9 @@ const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 // Body: { serviceId, fecha, hora, nombre, email, telefono }
 // - telefono lo pone n8n a partir del chat de WhatsApp, nunca el modelo.
 // - No se guarda motivo de consulta (minimización de datos de salud).
+// - Idempotente: si la misma persona (correo o teléfono) ya tiene una cita
+//   activa de ese servicio en esa fecha y hora, responde ok con
+//   ya_existia: true y no guarda ni envía emails de nuevo.
 // - Vuelve a comprobar el hueco con getAvailableSlots() justo antes de
 //   guardar; si ya no está libre responde 409 con alternativas del mismo día.
 export async function POST(req: Request) {
@@ -53,6 +56,38 @@ export async function POST(req: Request) {
     .single();
   if (!service) {
     return NextResponse.json({ ok: false, error: "servicio_no_encontrado" }, { status: 404 });
+  }
+
+  const citaRespuesta = {
+    servicio: service.nombre,
+    fecha,
+    fecha_texto: formatFechaLong(fecha),
+    hora,
+    duracion_minutos: service.duracion_minutos,
+    email_confirmacion: email,
+  };
+
+  // Idempotencia: si esta misma persona (por correo o teléfono) ya tiene una
+  // cita activa de este servicio en esta fecha y hora, la reserva ya está
+  // hecha. Se responde ok sin volver a guardar ni a enviar emails, en vez de
+  // un 409 que el agente leería como «el horario ya se ocupó» (incidencia
+  // 2026-12-04: el agente repitió la reserva tras un sticker).
+  const { data: existentes, error: existentesError } = await admin
+    .from("appointments")
+    .select("email_cliente, telefono_cliente")
+    .eq("service_id", serviceId)
+    .eq("fecha", fecha)
+    .eq("hora_inicio", hora)
+    .in("estado", ["pending", "confirmed"]);
+  if (existentesError) console.error("[agente/reservar] duplicado:", existentesError);
+  const tel10 = telefono.slice(-10);
+  const yaExistia = (existentes ?? []).some(
+    (a) =>
+      String(a.email_cliente ?? "").trim().toLowerCase() === email ||
+      String(a.telefono_cliente ?? "").replace(/\D/g, "").slice(-10) === tel10,
+  );
+  if (yaExistia) {
+    return NextResponse.json({ ok: true, ya_existia: true, cita: citaRespuesta });
   }
 
   const disponibilidad = await getAvailableSlots(admin, serviceId, fecha);
@@ -89,15 +124,5 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "no_se_pudo_guardar" }, { status: 500 });
   }
 
-  return NextResponse.json({
-    ok: true,
-    cita: {
-      servicio: service.nombre,
-      fecha,
-      fecha_texto: formatFechaLong(fecha),
-      hora,
-      duracion_minutos: service.duracion_minutos,
-      email_confirmacion: email,
-    },
-  });
+  return NextResponse.json({ ok: true, ya_existia: false, cita: citaRespuesta });
 }
