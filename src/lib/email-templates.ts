@@ -248,7 +248,7 @@ export function appointmentConfirmationHtml(data: AppointmentConfirmData) {
                 ${summaryRow("Fecha", data.fecha)}
                 ${summaryRow("Hora", `${data.hora} h`)}
                 ${summaryRow("Duración", `${data.duracion} minutos`)}
-                ${summaryRow("Terapeuta", "Ambar Escalante")}
+                ${summaryRow("Terapeuta", "Mtra. Ámbar Escalante")}
               </table>
             </div>
 
