@@ -30,6 +30,18 @@ export function isValidTimeZone(zone: unknown): zone is string {
   return ok;
 }
 
+// Interpreta el campo zona_cliente que manda el agente. Vacío o la propia zona
+// de Mérida = sin otra zona. Un valor que no es una zona IANA conocida no
+// rompe la petición: se ignora y se indica con reconocida: false para que la
+// respuesta lo avise y las horas se sigan dando en hora de Mérida.
+export function zonaClienteDeBody(raw: unknown): { zona: string | null; reconocida: boolean } {
+  const z = typeof raw === "string" ? raw.trim() : "";
+  if (!z) return { zona: null, reconocida: true };
+  if (!isValidTimeZone(z)) return { zona: null, reconocida: false };
+  if (z === ZONA_MERIDA) return { zona: null, reconocida: true };
+  return { zona: z, reconocida: true };
+}
+
 type Partes = { y: number; mo: number; d: number; h: number; mi: number };
 
 function partesEn(instant: Date, timeZone: string): Partes {
