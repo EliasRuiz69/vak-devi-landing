@@ -6,6 +6,7 @@ import { getTodayMerida, addDays, getDateBlockInfo } from "@/lib/admin-utils";
 import { isWorkingDay, formatFechaLong } from "@/lib/schedule-utils";
 import { STATUS_LABEL, STATUS_STYLE } from "@/lib/appointment-status";
 import { getDayCalendarData } from "./day-appointments";
+import ZonaClienteBadge from "./ZonaClienteBadge";
 import type { ApptRow, ScheduleConfig, BlockedDate } from "./page";
 
 function toDate(fecha: string): Date {
@@ -131,6 +132,7 @@ export default function CalendarDayView({
                   <span className="text-xs text-ink/45">
                     · {a.hora_inicio.slice(0, 5)}–{a.hora_fin.slice(0, 5)} h
                   </span>
+                  <ZonaClienteBadge zona={a.zona_cliente} fecha={a.fecha} hora={a.hora_inicio} detalle />
                 </div>
                 <Link
                   href={`/admin/citas/${a.id}`}

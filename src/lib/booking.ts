@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addMinutes, formatFechaLong } from "@/lib/schedule-utils";
 import { sendAppointmentEmails } from "@/lib/notify-appointment";
+import { etiquetaZona, horaMeridaEnZona } from "@/lib/timezone";
 
 // Canal por el que entra la cita (columna appointments.origen, migración 008).
 export type OrigenCita = "web" | "admin" | "whatsapp";
@@ -15,6 +16,10 @@ export type SaveAppointmentInput = {
   motivo?: string | null;
   estado?: "pending" | "confirmed";
   origen: OrigenCita;
+  // Zona IANA del paciente cuando su hora local difiere de la de Mérida
+  // (columna appointments.zona_cliente, migración 009). La cita siempre se
+  // guarda en hora de Mérida; esto solo sirve para mostrar la otra hora.
+  zonaCliente?: string | null;
   // false = no enviar los emails de confirmación (p. ej. alta manual de una
   // sesión ya pasada).
   notify: boolean;
@@ -42,6 +47,9 @@ export async function saveAppointment(
     motivo_consulta: input.motivo || null,
     estado: input.estado ?? "pending",
     origen: input.origen,
+    // Solo se envía si hay zona: así /agendar y el alta manual no dependen
+    // de que la migración 009 ya esté aplicada.
+    ...(input.zonaCliente ? { zona_cliente: input.zonaCliente } : {}),
   });
 
   if (dbError) {
@@ -64,6 +72,9 @@ export async function saveAppointment(
 
   // Emails (no bloqueantes — no fallan la reserva si el envío falla)
   if (input.notify) {
+    const local = input.zonaCliente
+      ? horaMeridaEnZona(input.fecha, input.hora, input.zonaCliente)
+      : null;
     await sendAppointmentEmails({
       nombre: input.nombre,
       email: input.email,
@@ -74,6 +85,14 @@ export async function saveAppointment(
       hora: input.hora,
       motivo: input.motivo ?? undefined,
       origen: input.origen,
+      horaCliente:
+        input.zonaCliente && local
+          ? {
+              hora: local.hora,
+              etiqueta: etiquetaZona(input.zonaCliente, input.fecha, input.hora),
+              fechaTexto: local.fecha_distinta ? formatFechaLong(local.fecha) : undefined,
+            }
+          : undefined,
     });
   }
 

@@ -21,6 +21,8 @@ export type ApptRow = {
   notas_internas: string | null;
   estado: "pending" | "confirmed" | "completed" | "cancelled" | "no_show";
   creado_en: string;
+  // Zona IANA del paciente si difiere de Mérida (migración 009); null = sin otra zona.
+  zona_cliente: string | null;
   fechaLong: string;
   servicioNombre: string;
   servicioId: string;
@@ -68,6 +70,7 @@ export default async function CitasPage() {
     notas_internas: a.notas_internas as string | null,
     estado: a.estado as ApptRow["estado"],
     creado_en: a.creado_en as string,
+    zona_cliente: (a.zona_cliente as string | null | undefined) ?? null,
     fechaLong: formatFechaLong(a.fecha as string),
     servicioNombre: (a.services as { nombre: string } | null)?.nombre ?? "",
     servicioId: (a.services as { id: string } | null)?.id ?? "",

@@ -4,6 +4,7 @@ import { getAvailableSlots } from "@/lib/availability";
 import { saveAppointment } from "@/lib/booking";
 import { getTodayMerida } from "@/lib/admin-utils";
 import { formatFechaLong } from "@/lib/schedule-utils";
+import { horaMeridaEnZona, zonaClienteDeBody } from "@/lib/timezone";
 import {
   FECHA_RE,
   HORA_RE,
@@ -17,7 +18,12 @@ import {
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 // Reserva una cita desde el agente de WhatsApp.
-// Body: { serviceId, fecha, hora, nombre, email, telefono }
+// Body: { serviceId, fecha, hora, nombre, email, telefono, zona_cliente? }
+// - fecha y hora son SIEMPRE de Mérida (las de consultar_disponibilidad).
+// - zona_cliente (IANA, p. ej. "America/Cancun") solo si la persona está en
+//   otra zona: si su hora local difiere de la de Mérida se guarda en
+//   appointments.zona_cliente y la respuesta incluye su hora local. Una zona
+//   inválida se ignora (la cita se guarda igual, en hora de Mérida).
 // - telefono lo pone n8n a partir del chat de WhatsApp, nunca el modelo.
 // - No se guarda motivo de consulta (minimización de datos de salud).
 // - Idempotente: si la misma persona (correo o teléfono) ya tiene una cita
@@ -58,6 +64,11 @@ export async function POST(req: Request) {
     return NextResponse.json({ ok: false, error: "servicio_no_encontrado" }, { status: 404 });
   }
 
+  // Hora local del paciente si está en otra zona y su hora realmente difiere.
+  const { zona: zonaPedida, reconocida: zonaReconocida } = zonaClienteDeBody(body.zona_cliente);
+  const enZona = zonaPedida ? horaMeridaEnZona(fecha, hora, zonaPedida) : null;
+  const zonaCliente = zonaPedida && enZona && enZona.diferencia_minutos !== 0 ? zonaPedida : null;
+
   const citaRespuesta = {
     servicio: service.nombre,
     fecha,
@@ -65,6 +76,17 @@ export async function POST(req: Request) {
     hora,
     duracion_minutos: service.duracion_minutos,
     email_confirmacion: email,
+    ...(zonaCliente && enZona
+      ? {
+          zona_cliente: zonaCliente,
+          hora_cliente: enZona.hora,
+          hora_cliente_texto: enZona.hora_texto,
+          ...(enZona.fecha_distinta ? { fecha_cliente_texto: formatFechaLong(enZona.fecha) } : {}),
+        }
+      : {}),
+    ...(!zonaReconocida
+      ? { aviso_zona: "zona_cliente no es una zona IANA válida y se ignoró: la hora es de Mérida." }
+      : {}),
   };
 
   // Idempotencia: si esta misma persona (por correo o teléfono) ya tiene una
@@ -117,6 +139,7 @@ export async function POST(req: Request) {
     email,
     telefono,
     origen: "whatsapp",
+    zonaCliente,
     notify: true,
   });
 

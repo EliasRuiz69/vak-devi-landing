@@ -16,6 +16,7 @@ import CalendarMonthView from "./CalendarMonthView";
 import CalendarWeekView from "./CalendarWeekView";
 import CalendarDayView from "./CalendarDayView";
 import type { ApptRow, ScheduleConfig, BlockedDate } from "./page";
+import ZonaClienteBadge from "./ZonaClienteBadge";
 
 type Filter = "all" | "pending" | "confirmed" | "completed" | "cancelled" | "no_show";
 const FILTERS: { key: Filter; label: string }[] = [
@@ -210,6 +211,7 @@ export default function CitasClient({
                       {STATUS_LABEL[a.estado]}
                     </span>
                     <span className="text-xs text-ink/45">{a.servicioNombre}</span>
+                    <ZonaClienteBadge zona={a.zona_cliente} fecha={a.fecha} hora={a.hora_inicio} detalle />
                   </div>
                   <Link
                     href={`/admin/citas/${a.id}`}
