@@ -15,6 +15,10 @@ export type SaveAppointmentInput = {
   motivo?: string | null;
   estado?: "pending" | "confirmed";
   origen: OrigenCita;
+  // Zona IANA del paciente cuando su hora local difiere de la de Mérida
+  // (columna appointments.zona_cliente, migración 009). La cita siempre se
+  // guarda en hora de Mérida; esto solo sirve para mostrar la otra hora.
+  zonaCliente?: string | null;
   // false = no enviar los emails de confirmación (p. ej. alta manual de una
   // sesión ya pasada).
   notify: boolean;
@@ -42,6 +46,9 @@ export async function saveAppointment(
     motivo_consulta: input.motivo || null,
     estado: input.estado ?? "pending",
     origen: input.origen,
+    // Solo se envía si hay zona: así /agendar y el alta manual no dependen
+    // de que la migración 009 ya esté aplicada.
+    ...(input.zonaCliente ? { zona_cliente: input.zonaCliente } : {}),
   });
 
   if (dbError) {
