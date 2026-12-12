@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { addMinutes, formatFechaLong } from "@/lib/schedule-utils";
 import { sendAppointmentEmails } from "@/lib/notify-appointment";
+import { etiquetaZona, horaMeridaEnZona } from "@/lib/timezone";
 
 // Canal por el que entra la cita (columna appointments.origen, migración 008).
 export type OrigenCita = "web" | "admin" | "whatsapp";
@@ -71,6 +72,9 @@ export async function saveAppointment(
 
   // Emails (no bloqueantes — no fallan la reserva si el envío falla)
   if (input.notify) {
+    const local = input.zonaCliente
+      ? horaMeridaEnZona(input.fecha, input.hora, input.zonaCliente)
+      : null;
     await sendAppointmentEmails({
       nombre: input.nombre,
       email: input.email,
@@ -81,6 +85,14 @@ export async function saveAppointment(
       hora: input.hora,
       motivo: input.motivo ?? undefined,
       origen: input.origen,
+      horaCliente:
+        input.zonaCliente && local
+          ? {
+              hora: local.hora,
+              etiqueta: etiquetaZona(input.zonaCliente, input.fecha, input.hora),
+              fechaTexto: local.fecha_distinta ? formatFechaLong(local.fecha) : undefined,
+            }
+          : undefined,
     });
   }
 

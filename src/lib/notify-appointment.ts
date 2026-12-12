@@ -2,6 +2,7 @@ import { Resend } from "resend";
 import {
   appointmentNotificationHtml,
   appointmentConfirmationHtml,
+  type HoraClienteEmail,
 } from "@/lib/email-templates";
 
 export type AppointmentEmailData = {
@@ -15,6 +16,8 @@ export type AppointmentEmailData = {
   motivo?: string;
   // Canal de la cita; solo "whatsapp" se indica en el email a la terapeuta.
   origen?: "web" | "admin" | "whatsapp";
+  // Hora local del paciente si está en otra zona; ausente = solo hora de Mérida.
+  horaCliente?: HoraClienteEmail;
 };
 
 // Movido tal cual desde createAppointment (schedule.ts) — notificación a la
@@ -49,6 +52,7 @@ export async function sendAppointmentEmails(data: AppointmentEmailData): Promise
         duracion: data.duracion,
         motivo: data.motivo,
         origen: data.origen,
+        horaCliente: data.horaCliente,
       }),
     }),
     resend.emails.send({
@@ -61,6 +65,7 @@ export async function sendAppointmentEmails(data: AppointmentEmailData): Promise
         fecha: data.fechaLong,
         hora: data.hora,
         duracion: data.duracion,
+        horaCliente: data.horaCliente,
       }),
     }),
   ]);

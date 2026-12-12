@@ -144,6 +144,15 @@ export function userConfirmationHtml(data: BookingData) {
 
 // ─── Appointment system emails ─────────────────────────────────────────────
 
+// Hora local del paciente cuando está en otra zona (citas del agente de
+// WhatsApp con appointments.zona_cliente). La cita es siempre a la hora de
+// Mérida; esto solo se muestra como referencia.
+export type HoraClienteEmail = {
+  hora: string; // HH:MM en la zona del paciente
+  etiqueta: string; // "Cancun (GMT-5)"
+  fechaTexto?: string; // solo si su día local no es el de Mérida
+};
+
 type AppointmentNotifData = {
   nombre: string;
   email: string;
@@ -154,6 +163,7 @@ type AppointmentNotifData = {
   duracion: number;
   motivo?: string;
   origen?: "web" | "admin" | "whatsapp";
+  horaCliente?: HoraClienteEmail;
 };
 
 export function appointmentNotificationHtml(data: AppointmentNotifData) {
@@ -183,7 +193,8 @@ export function appointmentNotificationHtml(data: AppointmentNotifData) {
               ${row("Teléfono", data.telefono)}
               ${row("Servicio", data.servicio)}
               ${row("Fecha", data.fecha)}
-              ${row("Hora", `${data.hora} h (${data.duracion} min)`)}
+              ${row(data.horaCliente ? "Hora (Mérida)" : "Hora", `${data.hora} h (${data.duracion} min)`)}
+              ${data.horaCliente ? row("Hora del paciente", `${data.horaCliente.hora} h — ${data.horaCliente.etiqueta}${data.horaCliente.fechaTexto ? `, ${data.horaCliente.fechaTexto}` : ""}<br /><span style="color:#9B4DAB;font-size:12px;">Solo informativa: la sesión es a la hora de Mérida.</span>`) : ""}
               ${data.motivo ? row("Motivo", data.motivo, true) : ""}
               ${data.origen === "whatsapp" ? row("Origen", "WhatsApp (asistente virtual)") : ""}
             </table>
@@ -212,6 +223,7 @@ type AppointmentConfirmData = {
   fecha: string;
   hora: string;
   duracion: number;
+  horaCliente?: HoraClienteEmail;
 };
 
 export function appointmentConfirmationHtml(data: AppointmentConfirmData) {
@@ -246,7 +258,8 @@ export function appointmentConfirmationHtml(data: AppointmentConfirmData) {
                      style="font-size:14px;color:#2A1230;">
                 ${summaryRow("Servicio", data.servicio)}
                 ${summaryRow("Fecha", data.fecha)}
-                ${summaryRow("Hora", `${data.hora} h`)}
+                ${summaryRow(data.horaCliente ? "Hora en Mérida" : "Hora", `${data.hora} h`)}
+                ${data.horaCliente ? summaryRow("Tu hora", `${data.horaCliente.hora} h — ${data.horaCliente.etiqueta}${data.horaCliente.fechaTexto ? `, ${data.horaCliente.fechaTexto}` : ""}`) : ""}
                 ${summaryRow("Duración", `${data.duracion} minutos`)}
                 ${summaryRow("Psicoterapeuta", "Mtra. Ámbar Escalante")}
               </table>
