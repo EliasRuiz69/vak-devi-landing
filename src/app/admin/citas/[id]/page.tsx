@@ -2,6 +2,7 @@ import { notFound, redirect } from "next/navigation";
 import Link from "next/link";
 import { createAdminClient } from "@/lib/supabase-admin";
 import { formatFechaLong } from "@/lib/schedule-utils";
+import ZonaClienteBadge from "../ZonaClienteBadge";
 import {
   confirmAppointment,
   completeAppointment,
@@ -69,6 +70,12 @@ export default async function CitaDetailPage({ params }: { params: Promise<{ id:
             {STATUS_LABEL[estado]}
           </span>
           {svc && <span className="text-xs text-ink/45">{svc.nombre}</span>}
+          <ZonaClienteBadge
+            zona={appt.zona_cliente as string | null | undefined}
+            fecha={appt.fecha as string}
+            hora={appt.hora_inicio as string}
+            detalle
+          />
         </div>
         <h1 className="font-serif text-3xl text-ink capitalize">{appt.nombre_cliente as string}</h1>
         <p className="text-sm text-ink/50 mt-1 capitalize">
